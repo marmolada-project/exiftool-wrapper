@@ -12,7 +12,7 @@ TAG_NAMES_TO_IDS = {value: key for key, value in ExifTags.TAGS.items()}
 
 
 def create_image_file(
-    parent_dir: Path, fname: str, tags: dict[str, Any], dims: (int, int) = (32, 32)
+    parent_dir: Path, fname: str, tags: dict[str, Any], dims: tuple[int, int] = (32, 32)
 ) -> Path:
     img_path = parent_dir / fname
     img = Image.new("RGB", dims)
@@ -51,7 +51,7 @@ class TestExifToolWrapper:
 
         Popen.assert_called_once()
         (popen_args,), _ = Popen.call_args
-        if with_common_args:
+        if common_args:
             common_args_opt_idx_start = popen_args.index("-common_args") + 1
             common_args_opt_idx_end = common_args_opt_idx_start + len(common_args)
 

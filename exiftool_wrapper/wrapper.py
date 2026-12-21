@@ -1,8 +1,8 @@
 import asyncio
 import json
 import os
-import subprocess
-from collections.abc import Sequence
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
+from collections.abc import Iterable, Sequence
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -24,8 +24,9 @@ class ExifToolWrapper:
             args.append("-common_args")
             args.extend(self.common_args)
 
-        pipe = subprocess.Popen(  # noqa: S603
+        pipe = subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true]
             args,
+            shell=False,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -38,16 +39,18 @@ class ExifToolWrapper:
         return asyncio.Lock()
 
     @staticmethod
-    def _encode_args(args, *, encoding: str):
+    def _encode_args(args: Iterable[str | bytes], *, encoding: str) -> list[bytes]:
         return [
             arg.encode(encoding, errors="surrogateescape") if isinstance(arg, str) else arg
             for arg in args
         ]
 
     def process(self, *args: str | bytes | Path, encoding: str = "utf-8") -> bytes:
-        args = (str(arg) if isinstance(arg, Path) else arg for arg in args)
+        assert self._pipe.stdin  # ruff: ignore[assert]
+        assert self._pipe.stdout  # ruff: ignore[assert]
+        str_args = (str(arg) if isinstance(arg, Path) else arg for arg in args)
         self._pipe.stdin.write(
-            b"\n".join(self._encode_args(args, encoding=encoding)) + b"\n-execute\n"
+            b"\n".join(self._encode_args(str_args, encoding=encoding)) + b"\n-execute\n"
         )
         self._pipe.stdin.flush()
 
@@ -68,9 +71,9 @@ class ExifToolWrapper:
     def process_json(
         self, path: str | bytes | Path, *, args: Sequence[str] = (), encoding: str = "utf-8"
     ) -> dict[str, Any]:
-        assert all(arg.startswith("-") for arg in args)  # noqa: S101
-        args = (*tuple(args), path)
-        return self.process_json_many(*args, encoding=encoding)[0]
+        assert all(arg.startswith("-") for arg in args)  # ruff: ignore[assert]
+        complete_args = (*tuple(args), path)
+        return self.process_json_many(*complete_args, encoding=encoding)[0]
 
     async def process_json_many_async(
         self, *args: str | bytes | Path, encoding: str = "utf-8"
@@ -83,6 +86,6 @@ class ExifToolWrapper:
     async def process_json_async(
         self, path: str | bytes | Path, *, args: Sequence[str] = (), encoding: str = "utf-8"
     ) -> dict[str, Any]:
-        assert all(arg.startswith("-") for arg in args)  # noqa: S101
-        args = (*tuple(args), path)
-        return (await self.process_json_many_async(*args, encoding=encoding))[0]
+        assert all(arg.startswith("-") for arg in args)  # ruff: ignore[assert]
+        complete_args = (*tuple(args), path)
+        return (await self.process_json_many_async(*complete_args, encoding=encoding))[0]
